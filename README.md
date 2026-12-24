@@ -1,11 +1,12 @@
 # Laporan Kewangan
 
-Laporan jualan lawan target setiap jabatan Geng Ngaji Global, bersama tugasan dan Special Project.
+Laporan jualan lawan target setiap jabatan Geng Ngaji Global. Special Project hanya dipaparkan bagi tahun projek itu berjalan.
 Page: https://gengngajiglobal.github.io/laporan-kewangan/
 
 **Repo ini public.** Jangan commit kunci `service_role`, kata laluan, e-mel staf atau data jualan.
 
 - `index.html`, `styles.css`, `app.js`: halaman (tiada langkah build)
+- `manifest.json`, `assets/ikon-*`: supaya page boleh disimpan sebagai app di telefon
 - `config.js`: alamat Supabase, kunci `anon` dan tarikh mula
 - `supabase/functions/lk-masuk`: log masuk staf dengan no. telefon + PIN 6 digit (PIN pertama dipilih sendiri; pengurus reset dalam Tetapan)
 - `supabase/functions/lk-staf`: kata laluan untuk staf yang guna e-mel (pengurus sahaja)

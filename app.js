@@ -6,16 +6,11 @@
   var DEPTS = [], KEYS = {}, STREAMS = {}, BYKEY = {};
   var streamFilter = 'all';
   var SP = 'Special Project', TETAPAN = 'Tetapan';
-  var CATS = [
-    { key: 'Urgent', cls: 'urgent' }, { key: 'Daily', cls: 'daily' },
-    { key: 'Weekly', cls: 'weekly' }, { key: 'Monthly', cls: 'monthly' }
-  ];
   // ---------- state ----------
   var sesi = null, akses = null, isOwner = false; // isOwner = pengurus GNG-Hub
   var loadState = 'loading';  // loading | ready | nodb | tiada
-  var state = { depts: [], targets: [], log: [], tasks: [], projects: [] };
+  var state = { depts: [], targets: [], log: [], projects: [] };
   var activeTab = 'Overview';
-  var hideDone = false;
   var chartMode = 'daily';
 
   // ---------- helpers ----------
@@ -72,9 +67,9 @@
   function myDeptName() { return isOwner ? null : DEPTS.filter(canEditDept)[0] || null; }
   function ensureTab() {
     if (activeTab === TETAPAN && isOwner) return;
-    if (activeTab === SP || DEPTS.indexOf(activeTab) >= 0) return;
+    if ((activeTab === SP && projekTahun().length) || DEPTS.indexOf(activeTab) >= 0) return;
     if (activeTab === 'Overview' && canSeeOverview()) return;
-    activeTab = canSeeOverview() ? 'Overview' : myDeptName() || DEPTS[0] || SP;
+    activeTab = canSeeOverview() ? 'Overview' : myDeptName() || DEPTS[0] || (projekTahun().length ? SP : '');
   }
 
   // Senarai jabatan berbeza ikut tahun: 2026 kekal walaupun 2027 diubah
@@ -88,11 +83,15 @@
     });
     if (kodAktif) activeTab = BYKEY[kodAktif] || 'Overview';
     streamFilter = 'all';
-    state.tasks.forEach(function (t) { t.dept = BYKEY[t.kod] || namaTerakhir(t.kod); });
   }
   function namaTerakhir(kod) {
     var d = state.depts.filter(function (x) { return x.kod === kod; }).sort(function (a, b) { return b.tahun - a.tahun; })[0];
     return d ? d.nama : kod;
+  }
+  // Special Project hanya dipaparkan bagi tahun projek itu berjalan (projek buku: 2026)
+  function projekTahun(th) {
+    th = String(th || viewMonth.slice(0, 4));
+    return state.projects.filter(function (p) { return p.start && p.target && p.start.slice(0, 4) <= th && p.target.slice(0, 4) >= th; });
   }
   function setMonth(m) { viewMonth = m; applyYear(); renderAll(); }
 
@@ -235,26 +234,15 @@
   // ---------- hero ----------
   function renderHero() {
     var ok = loadState === 'ready';
-    var open = state.tasks.filter(function (t) { return !t.done; }).length;
-    var urgent = state.tasks.filter(function (t) { return !t.done && t.category === 'Urgent'; }).length;
-    var tot = totals();
-    var pct = tot.target > 0 ? (tot.current / tot.target) * 100 : 0;
-    var sd = 0, sa = 0;
-    state.projects.forEach(function (pr) { pr.phases.forEach(function (s) { sa++; if (s.done) sd++; }); });
+    var tot = totals(), baki = Math.max(0, tot.target - tot.current);
     var box = document.getElementById('stats');
     box.textContent = '';
-    var salesStat = null;
-    if (canSeeOverview()) salesStat = [ok ? pct.toFixed(0) + '%' : '–', 'Pencapaian jualan ' + monthName(viewMonth), false];
-    else if (myDeptName()) {
-      var f = figures(myDeptName());
-      salesStat = [ok ? (f.target > 0 ? (f.current / f.target * 100).toFixed(0) : '0') + '%' : '–', 'Pencapaian ' + myDeptName() + ' · ' + monthName(viewMonth), false];
-    }
+    if (!DEPTS.length) return;
     [
-      [ok ? String(open) : '–', 'Tugasan belum siap', false],
-      [ok ? String(urgent) : '–', 'Urgent belum siap', ok && urgent > 0],
-      salesStat,
-      [ok ? sd + ' / ' + sa : '–', 'Fasa buku siap', false]
-    ].filter(Boolean).forEach(function (s) {
+      [ok ? (tot.target > 0 ? (tot.current / tot.target * 100).toFixed(0) : '0') + '%' : '–', 'Pencapaian ' + monthName(viewMonth), false],
+      [ok ? rm(tot.current) : '–', 'Jumlah jualan', false],
+      [ok ? rm(baki) : '–', 'Baki ke target', false]
+    ].forEach(function (s) {
       box.appendChild(el('div', { class: 'stat' + (s[2] ? ' alert' : '') }, [el('div', { class: 'n', text: s[0] }), el('div', { class: 'l', text: s[1] })]));
     });
   }
@@ -277,7 +265,7 @@
     var wrap = document.getElementById('tabs');
     wrap.textContent = '';
     if (loadState !== 'ready') return;
-    (canSeeOverview() ? ['Overview'] : []).concat(DEPTS, [SP], isOwner ? [TETAPAN] : []).forEach(function (d) {
+    (canSeeOverview() ? ['Overview'] : []).concat(DEPTS, projekTahun().length ? [SP] : [], isOwner ? [TETAPAN] : []).forEach(function (d) {
       var b = el('button', { class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(d === activeTab), onclick: function () { activeTab = d; streamFilter = 'all'; renderAll(); } }, [el('span', { text: d })]);
       wrap.appendChild(b);
     });
@@ -355,6 +343,7 @@
     });
     mSel.value = viewMonth;
     mSel.addEventListener('change', function () { setMonth(mSel.value); });
+    document.getElementById('subtitle').textContent = activeTab + ' \u00b7 ' + monthName(viewMonth);
     p.appendChild(el('div', { class: 'sales-head' }, [
       el('div', {}, [
         el('h2', { text: 'Prestasi jualan: ' + activeTab }),
@@ -565,68 +554,6 @@
     });
     box.appendChild(svg);
     box.appendChild(tip);
-  }
-
-  // ---------- tugasan ----------
-  function renderBoard() {
-    var board = document.getElementById('board');
-    board.textContent = '';
-    var scoped = state.tasks.filter(function (t) { return activeTab === 'Overview' || t.dept === activeTab; });
-    CATS.forEach(function (c) {
-      var inCat = scoped.filter(function (t) { return t.category === c.key; });
-      var openCount = inCat.filter(function (t) { return !t.done; }).length;
-      var visible = hideDone ? inCat.filter(function (t) { return !t.done; }) : inCat;
-      if (!visible.length) return;
-      var list = el('div', { class: 'list' });
-      visible.forEach(function (t) { list.appendChild(taskCard(t)); });
-      board.appendChild(el('div', { class: 'col ' + c.cls }, [
-        el('div', { class: 'col-head' }, [el('h3', { text: c.key }), el('span', { class: 'count', title: 'Belum siap / jumlah', text: openCount + ' / ' + inCat.length })]),
-        list
-      ]));
-    });
-    if (!board.children.length) board.appendChild(el('div', { class: 'empty', text: scoped.length ? 'Semua tugasan sudah siap.' : 'Tiada tugasan buat masa ini.' }));
-    var scopedOpen = scoped.filter(function (t) { return !t.done; }).length;
-    document.getElementById('subtitle').textContent = activeTab + ': ' + scopedOpen + ' tugasan belum siap, ' + (scoped.length - scopedOpen) + ' siap';
-  }
-
-  function taskCard(t) {
-    var cb = el('input', { type: 'checkbox', 'aria-label': 'Tanda siap: ' + t.title });
-    cb.checked = !!t.done;
-    if (!canEditDept(t.dept)) { cb.disabled = true; cb.title = 'Hanya ' + t.dept + ' boleh kemas kini tugasan ini'; }
-    cb.addEventListener('change', function () {
-      var val = cb.checked;
-      sb.from('lk_tugasan').update({ siap: val }).eq('id', t.id).select('id').then(semakBaris).then(muat).catch(function (e) { wfail(e); cb.checked = !val; });
-    });
-    var del = null;
-    if (isOwner) {
-      del = el('button', { class: 'x', type: 'button', title: 'Padam tugasan', 'aria-label': 'Padam: ' + t.title, text: '×', onclick: function () {
-        sb.from('lk_tugasan').delete().eq('id', t.id).select('id').then(semakBaris).then(function () { toast('Tugasan dipadam'); return muat(); }).catch(wfail);
-      } });
-    }
-    var right = el('div', { class: 'right' }, [activeTab === 'Overview' ? el('span', { class: 'tag', text: t.dept }) : null, del]);
-    return el('div', { class: 'task' + (t.done ? ' done' : '') }, [cb, el('div', { class: 't', text: t.title }), right]);
-  }
-
-  function setupForm() {
-    var dsel = document.getElementById('newDept');
-    function add() {
-      var input = document.getElementById('newTitle');
-      var title = input.value.trim();
-      if (!title) { toast('Tulis nama tugasan dahulu'); input.focus(); return; }
-      if (!canEditDept(dsel.value)) { toast('Anda hanya boleh tambah tugasan untuk jabatan sendiri'); return; }
-      sb.from('lk_tugasan').insert({ tajuk: title, jabatan: KEYS[dsel.value], kategori: document.getElementById('newCat').value, susunan: Date.now() })
-        .then(semak).then(function () { input.value = ''; toast('Tugasan ditambah'); return muat(); }).catch(wfail);
-    }
-    document.getElementById('addBtn').addEventListener('click', add);
-    document.getElementById('newTitle').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
-    document.getElementById('hideDone').addEventListener('change', function (e) { hideDone = e.target.checked; renderBoard(); });
-  }
-  function syncFormDept() {
-    var dsel = document.getElementById('newDept');
-    dsel.textContent = '';
-    DEPTS.filter(canEditDept).forEach(function (d) { dsel.appendChild(el('option', { value: d, text: d })); });
-    if (activeTab !== 'Overview' && canEditDept(activeTab)) dsel.value = activeTab;
-    dsel.disabled = dsel.options.length <= 1;
   }
 
   // ---------- special project: roadmap penerbitan (pemilik sahaja ubah) ----------
@@ -862,7 +789,7 @@
   function renderProjects() {
     var sec = document.getElementById('projectSection');
     sec.textContent = '';
-    var projs = state.projects;
+    var projs = projekTahun();
     if (!projs.length) {
       sec.appendChild(el('div', { class: 'panel notice' }, [el('h2', { text: 'Belum ada projek buku' }), el('p', { text: 'Roadmap penerbitan akan dipaparkan di sini sebaik sahaja projek ditambah.' })]));
       document.getElementById('subtitle').textContent = SP;
@@ -885,25 +812,23 @@
     var ok = loadState === 'ready';
     if (ok) ensureTab();
     var tet = activeTab === TETAPAN, sp = activeTab === SP || tet;
+    var kosong = ok && !activeTab;
+    if (kosong) ok = false;
     var notice = document.getElementById('notice');
     notice.hidden = ok;
     if (!ok) {
-      var m = NOTICES[loadState] || NOTICES.loading;
+      var m = kosong ? ['Belum ada jabatan untuk bulan ini', 'Jabatan anda bermula pada Januari 2027. Jika sepatutnya sudah ada, hubungi pengurus.'] : NOTICES[loadState] || NOTICES.loading;
       document.getElementById('noticeTitle').textContent = m[0];
       document.getElementById('noticeText').textContent = m[1];
     }
-    var canAdd = DEPTS.some(canEditDept);
-    var addOk = ok && !sp && canAdd && (activeTab === 'Overview' ? isOwner : canEditDept(activeTab));
-    document.getElementById('addPanel').hidden = !addOk;
     document.getElementById('salesPanel').hidden = !ok || sp;
-    document.getElementById('taskSection').hidden = !ok || sp;
     document.getElementById('projectSection').hidden = !ok || !sp || tet;
     document.getElementById('settingsSection').hidden = !ok || !tet;
     renderTabs(); renderHero(); renderRole();
     if (!ok) { document.getElementById('subtitle').textContent = ''; return; }
     if (tet) renderTetapan();
     else if (sp) renderProjects();
-    else { renderSales(); renderBoard(); syncFormDept(); }
+    else renderSales();
   }
 
   var liveTimer = null;
@@ -917,7 +842,7 @@
     var typingSales = ae && ae.tagName === 'INPUT' && document.getElementById('salesPanel').contains(ae);
     var typingProj = ae && ae.tagName === 'INPUT' && document.getElementById('projectSection').contains(ae);
     if (activeTab === SP) { if (!typingProj) renderProjects(); }
-    else { if (!typingSales) renderSales(); renderBoard(); }
+    else if (!typingSales) renderSales();
   }
   var rsT = null;
   window.addEventListener('resize', function () {
@@ -973,6 +898,7 @@
     var emel = el('input', { type: 'email', value: emelTiruan(a.email) ? '' : a.email || '', placeholder: 'E-mel (pilihan)', 'aria-label': 'E-mel staf', autocomplete: 'off' });
     var jab = jabatanPilihan().map(function (d) { var k = kotak(d.nama, (a.jabatan || []).indexOf(d.kod) >= 0); k.kod = d.kod; return k; });
     var semua = kotak('Lihat semua jabatan', a.lihat_semua), tgt = kotak('Ubah target', a.ubah_target), prj = kotak('Edit Special Project', a.edit_projek);
+    prj.node.hidden = !projekTahun(curMonth().slice(0, 4)).length;
     var aktif = kotak('Aktif', baru || a.aktif);
     function simpan() {
       var e = emel.value.trim().toLowerCase() || (!baru && emelTiruan(a.email) ? a.email : ''), t = normTel(telIn.value);
@@ -1121,7 +1047,7 @@
     var g = ++giliran;
     return Promise.all([
       semuaBaris('lk_jabatan', ['tahun', 'susunan', 'kod']), semuaBaris('lk_jualan', ['tarikh', 'id']),
-      semuaBaris('lk_target', ['bulan', 'jabatan', 'aliran']), semuaBaris('lk_tugasan', ['susunan', 'id']), semuaBaris('lk_projek', ['id'])
+      semuaBaris('lk_target', ['bulan', 'jabatan', 'aliran']), semuaBaris('lk_projek', ['id'])
     ]).then(function (r) {
       if (g !== giliran || !sesi) return;
       var baru = JSON.stringify(r);
@@ -1132,8 +1058,7 @@
         return { id: x.id, dept: x.jabatan, stream: x.aliran || null, date: x.tarikh, amount: Number(x.jumlah), note: x.nota, by: x.oleh_email, nama: x.oleh_nama, lama: !!x.id_lama, at: Date.parse(x.created_at) };
       });
       state.targets = r[2];
-      state.tasks = r[3].map(function (x) { return { id: x.id, kod: x.jabatan, title: x.tajuk, category: x.kategori, done: x.siap }; });
-      state.projects = r[4].map(function (x) { var v = clone(x.data); v.id = x.id; v.parallel = Array.isArray(v.parallel) ? v.parallel : []; return v; })
+      state.projects = r[3].map(function (x) { var v = clone(x.data); v.id = x.id; v.parallel = Array.isArray(v.parallel) ? v.parallel : []; return v; })
         .filter(function (v) { return Array.isArray(v.phases) && v.phases.length; })
         .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
       var pertama = loadState !== 'ready', f = streamFilter;
@@ -1194,9 +1119,9 @@
     if (uid && sesi && sesi.user.id === uid) { sesi = s; return; }
     sesi = s; cap = ''; giliran++;
     akses = null; isOwner = false; activeTab = 'Overview'; viewMonth = curMonth();
-    state.depts = []; state.log = []; state.targets = []; state.tasks = []; state.projects = []; DEPTS = [];
+    state.depts = []; state.log = []; state.targets = []; state.projects = []; DEPTS = [];
     loadState = 'loading'; renderAll();
-    ['salesPanel', 'board', 'projectSection', 'settingsSection'].forEach(function (id) { document.getElementById(id).textContent = ''; });
+    ['salesPanel', 'projectSection', 'settingsSection'].forEach(function (id) { document.getElementById(id).textContent = ''; });
     if (!uid) { tunjukLogin('loginPanel'); return; }
     if (s.user.user_metadata && s.user.user_metadata.tukar) { tunjukLogin('pwPanel'); return; }
     masuk();
@@ -1212,11 +1137,25 @@
       return muat();
     }).catch(function () { loadState = 'nodb'; renderAll(); });
   }
+  // ---------- simpan di telefon ----------
+  var ajakan = null; // tawaran pasang daripada Chrome / Edge
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ajakan = e; });
+  function setupPasang() {
+    var b = document.getElementById('pasangBtn'), p = document.getElementById('pasangPanel');
+    if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) { document.getElementById('pasang').hidden = true; return; }
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+    b.addEventListener('click', function () {
+      if (ajakan) { var a = ajakan; ajakan = null; a.prompt(); return; }
+      p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden));
+    });
+    window.addEventListener('appinstalled', function () { document.getElementById('pasang').hidden = true; toast('App disimpan di skrin utama'); });
+    if (ios) p.insertBefore(document.getElementById('caraIos'), p.firstChild);
+  }
   function init() {
     document.getElementById('today').textContent = longToday();
     document.getElementById('trialNote').hidden = todayStr() >= CFG.MULA;
-    setupForm();
     setupPin();
+    setupPasang();
     var f = document.getElementById('loginForm'), msg = document.getElementById('loginMsg');
     f.addEventListener('submit', function (e) {
       e.preventDefault(); msg.textContent = '';

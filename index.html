@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://umbfgutbsgqtxoqykjyn.supabase.co; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; connect-src https://umbfgutbsgqtxoqykjyn.supabase.co; form-action 'none'; base-uri 'none'">
 <title>Laporan Kewangan</title>
-<link rel="icon" href="assets/logo.png">
+<meta name="theme-color" content="#14110b">
+<meta name="apple-mobile-web-app-title" content="Laporan GNG">
+<link rel="icon" href="assets/ikon-192.png">
+<link rel="apple-touch-icon" href="assets/ikon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body class="luar">
 <header class="hero">
@@ -57,6 +61,14 @@
     </form>
   </section>
 
+  <section class="panel login pasang" id="pasang">
+    <button class="btn" id="pasangBtn" type="button" aria-expanded="false" aria-controls="pasangPanel">Simpan di telefon sebagai app</button>
+    <div id="pasangPanel" hidden>
+      <div id="caraAndroid"><h3>Android (Chrome)</h3><ol><li>Tekan <b>⋮</b> di atas kanan.</li><li>Pilih <b>Add to Home screen</b> atau <b>Install app</b>.</li><li>Tekan <b>Install</b> atau <b>Add</b>.</li></ol></div>
+      <div id="caraIos"><h3>iPhone (Safari)</h3><ol><li>Tekan butang <b>Share</b> (kotak dengan anak panah ke atas).</li><li>Pilih <b>Add to Home Screen</b>, kemudian <b>Add</b>.</li><li>Buka dari ikon baru, kemudian log masuk di situ.</li></ol></div>
+    </div>
+  </section>
+
   <section class="panel login" id="pwPanel" hidden>
     <h2>Tetapkan kata laluan</h2>
     <p class="muted">Pilih kata laluan sendiri, sekurang-kurangnya 10 aksara.</p>
@@ -76,44 +88,10 @@
   <section id="projectSection" hidden></section>
 
   <section id="settingsSection" hidden></section>
-
-  <section class="panel" id="addPanel" hidden>
-    <h2>Tambah tugasan</h2>
-    <div class="add-form">
-      <div class="field grow">
-        <label for="newTitle">Tugasan</label>
-        <input type="text" id="newTitle" placeholder="Contoh: Hubungi AJK surau untuk tarikh bengkel" maxlength="200">
-      </div>
-      <div class="field">
-        <label for="newDept">Jabatan</label>
-        <select id="newDept"></select>
-      </div>
-      <div class="field">
-        <label for="newCat">Jenis</label>
-        <select id="newCat">
-          <option value="Urgent">Urgent</option>
-          <option value="Daily">Daily</option>
-          <option value="Weekly">Weekly</option>
-          <option value="Monthly">Monthly</option>
-        </select>
-      </div>
-      <button class="btn primary" id="addBtn" type="button">Tambah tugasan</button>
-    </div>
-  </section>
-
-  <section id="taskSection" hidden>
-    <div class="topbar" style="margin-bottom:12px">
-      <h2>Papan tugasan</h2>
-      <label class="muted" style="display:flex;gap:8px;align-items:center;cursor:pointer">
-        <input type="checkbox" id="hideDone" style="accent-color:var(--accent)"> Sembunyi tugasan siap
-      </label>
-    </div>
-    <div class="board" id="board"></div>
-  </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
