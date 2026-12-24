@@ -395,3 +395,4 @@ body.luar .pasang:not([hidden]) { display: block; }
 .pb-nota { margin-top: 12px; }
 .legend i.pg { background: var(--good-soft); border: 1px solid var(--good); } .legend i.pw2 { background: var(--warn-soft); border: 1px solid var(--warn); }
 .legend i.pb2 { background: var(--bad-soft); border: 1px solid var(--bad); } .legend i.ps { border: 1px dashed var(--muted); }
+.x.pasti { background: var(--bad); color: var(--surface); font-size: 13px; font-weight: 600; padding: 6px 10px; }

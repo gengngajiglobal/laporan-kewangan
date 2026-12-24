@@ -540,7 +540,13 @@
           el('span', { class: 'd', text: fmtShort(e.date) }),
           el('div', {}, [noteEl, who]),
           el('span', { class: 'amt', text: rm(e.amount) }),
-          mayDel ? el('button', { class: 'x', type: 'button', title: 'Padam rekod', 'aria-label': 'Padam rekod ' + rm(e.amount), text: '×', onclick: function () { deleteEntry(e); } }) : el('span', {})
+          mayDel ? el('button', { class: 'x', type: 'button', title: 'Padam rekod', 'aria-label': 'Padam rekod ' + rm(e.amount), text: '×', onclick: function (ev) {
+            // Dua tekan untuk padam, kerana rekod tidak boleh dipulihkan
+            var b = ev.currentTarget;
+            if (b.dataset.pasti === '1') { b.disabled = true; deleteEntry(e).then(function () { b.disabled = false; }); return; }
+            b.dataset.pasti = '1'; b.textContent = 'Padam?'; b.classList.add('pasti');
+            setTimeout(function () { b.dataset.pasti = ''; b.textContent = '\u00d7'; b.classList.remove('pasti'); }, 4000);
+          } }) : el('span', {})
         ]));
       });
       lg.appendChild(list);
@@ -1129,7 +1135,16 @@
       if (loadState !== 'ready') { loadState = 'nodb'; renderAll(); } else toast('Sambungan terputus. Data mungkin belum terkini.');
     });
   }
-  function segar() { if (sesi && loadState === 'ready' && !document.hidden) muat(); }
+  // App di telefon boleh terbuka berhari-hari: tarikh borang dan bulan semasa mesti ikut hari sebenar
+  var hariAkhir = todayStr();
+  function semakHari() {
+    var h = todayStr(); if (h === hariAkhir) return;
+    var ikut = viewMonth === hariAkhir.slice(0, 7); hariAkhir = h;
+    document.getElementById('today').textContent = longToday();
+    document.getElementById('trialNote').hidden = h >= CFG.MULA;
+    if (ikut) setMonth(curMonth()); else renderAll();
+  }
+  function segar() { if (sesi && loadState === 'ready' && !document.hidden) { semakHari(); muat(); } }
   setInterval(segar, 45000);
   document.addEventListener('visibilitychange', segar);
 
