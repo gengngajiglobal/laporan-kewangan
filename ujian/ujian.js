@@ -6,7 +6,7 @@
   var q = new URLSearchParams(location.search);
   var bulan = Math.min(12, Math.max(1, parseInt(q.get('b'), 10) || 4)), siapa = q.get('s') || 'pengurus';
   var BULAN = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
-  var KUNCI = 'lk-ujian-' + bulan, D0 = window.Date;
+  var KUNCI = 'lk-ujian2-' + bulan, D0 = window.Date;
   function dua(n) { return ('0' + n).slice(-2); }
   var hariIni = '2027-' + dua(bulan) + '-20';
 
@@ -38,7 +38,7 @@
 
   function jana(asas) {
     var benih = 7; function rawak() { benih = (benih * 16807) % 2147483647; return benih / 2147483647; }
-    var T = { lk_jabatan: asas.jabatan, lk_target: asas.target, lk_jualan: [], lk_projek: [], lk_akses: [], pin: {}, sebenar: asas.sebenar };
+    var T = { lk_jabatan: asas.jabatan, lk_target: asas.target, lk_jualan: [], lk_projek: [], lk_akses: [], lk_log: [], pin: {}, sebenar: asas.sebenar };
     var nota = ['Contoh: bayaran penuh', 'Contoh: ansuran', 'Contoh: program hujung minggu', ''];
     asas.jabatan.forEach(function (j, n) {
       (j.aliran.length ? j.aliran : [{ k: '' }]).forEach(function (a) {
@@ -63,31 +63,35 @@
     var bos = siapa === 'pengurus', A = T.lk_akses.filter(function (a) { return a.email === siapa && a.aktif; })[0] || null, cb = null;
     function lihat(k) { return bos || (!!A && (A.lihat_semua || A.jabatan.indexOf(k) >= 0)); }
     function tulis(k) { return bos || (!!A && A.jabatan.indexOf(k) >= 0); }
+    function tarikhKini() { var d = new window.Date(); return d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()); }
+    function log(tindakan, jadual, butiran, nama) { T.lk_log.push({ id: T.lk_log.length + 1, masa: new window.Date().toISOString(), nama: nama || (bos ? 'Pengurus' : A ? A.nama : 'Sistem'), tindakan: tindakan, jadual: jadual, butiran: butiran }); }
     var tolak = { data: null, error: { code: '42501' } };
     function dari(t) {
       var f = [], op = 's', v = null, r = null;
-      function nampak(x) { return t === 'lk_akses' ? bos : t === 'lk_projek' ? true : lihat(t === 'lk_jabatan' ? x.kod : x.jabatan); }
-      function boleh(x) { return bos || (t === 'lk_jualan' && tulis(x.jabatan)) || (t === 'lk_target' && tulis(x.jabatan) && A.ubah_target); }
+      function nampak(x) { return t === 'lk_akses' || t === 'lk_log' ? bos : t === 'lk_projek' ? true : lihat(t === 'lk_jabatan' ? x.kod : x.jabatan); }
+      function buka(m) { var p = m.split('-'); return tarikhKini() <= (p[1] === '12' ? (+p[0] + 1) + '-01' : p[0] + '-' + dua(+p[1] + 1)) + '-07'; }
+      function boleh(x) { if (!bos && (x.bulan || x.tarikh) && !buka((x.bulan || x.tarikh).slice(0, 7))) return false; return bos || (t === 'lk_jualan' && tulis(x.jabatan)) || (t === 'lk_target' && tulis(x.jabatan) && A.ubah_target); }
       function jalan() {
         var d = T[t].filter(function (x) { return nampak(x) && f.every(function (c) { return x[c[0]] === c[1]; }); });
         if (op === 'i' || op === 'p') {
           if (!v.every(boleh)) return tolak;
           d = v.map(function (n) {
             var sama = op === 'p' && T[t].filter(function (x) { return x.bulan === n.bulan && x.jabatan === n.jabatan && x.aliran === n.aliran; })[0];
-            if (sama) return Object.assign(sama, n);
+            if (sama) { var asal = Object.assign({}, sama); Object.assign(sama, n); if (asal.jumlah !== sama.jumlah) log('ubah', t, { lama: asal, baru: Object.assign({}, sama) }); return sama; }
             if (t === 'lk_jualan') n = Object.assign({ id: 'b' + D0.now() + Math.random(), created_at: new window.Date().toISOString(), oleh_nama: bos ? 'Pengurus' : A.nama, oleh_email: bos ? 'pengurus@ujian' : A.email, id_lama: null }, n);
             if (t === 'lk_akses' && n.tel) T.pin[n.email] = { buka_hingga: '2027-12-31T00:00:00Z' };
-            T[t].push(n); return n;
+            T[t].push(n); log('tambah', t, { baru: Object.assign({}, n) }); return n;
           });
         }
-        if (op === 'u') { if (!d.every(boleh)) return tolak; d.forEach(function (x) { Object.assign(x, v); }); }
-        if (op === 'd') { d = d.filter(function (x) { return bos || (boleh(x) && x.oleh_email === A.email); }); T[t] = T[t].filter(function (x) { return d.indexOf(x) < 0; }); }
+        if (op === 'u') { if (!d.every(boleh)) return tolak; d.forEach(function (x) { var asal = JSON.parse(JSON.stringify(x)); Object.assign(x, v); log('ubah', t, { lama: asal, baru: JSON.parse(JSON.stringify(x)) }); }); }
+        if (op === 'd') { d = d.filter(function (x) { return bos || (boleh(x) && x.oleh_email === A.email); }); d.forEach(function (x) { log('padam', t, { lama: x }); }); T[t] = T[t].filter(function (x) { return d.indexOf(x) < 0; }); }
         if (op !== 's') catat();
         if (r) d = d.slice(r[0], r[1] + 1);
+        if (t === 'lk_log') d = d.slice().reverse();
         return { data: JSON.parse(JSON.stringify(d)), error: null };
       }
       var o = {
-        select: function () { return o; }, order: function () { return o; }, eq: function (a, b) { f.push([a, b]); return o; }, range: function (a, b) { r = [a, b]; return o; },
+        select: function () { return o; }, order: function () { return o; }, limit: function () { return o; }, eq: function (a, b) { f.push([a, b]); return o; }, range: function (a, b) { r = [a, b]; return o; },
         insert: function (x) { op = 'i'; v = [].concat(x); return o; }, upsert: function (x) { op = 'p'; v = [].concat(x); return o; },
         update: function (x) { op = 'u'; v = x; return o; }, delete: function () { op = 'd'; return o; },
         then: function (y, n) { return Promise.resolve().then(jalan).then(y, n); }
@@ -102,7 +106,7 @@
       if (!p.hash) {
         if (/^(\d)\1{5}$/.test(b.pin) || '01234567890'.indexOf(b.pin) >= 0) return { ralat: 'PIN terlalu mudah diteka. Pilih 6 digit lain.' };
         if (b.ulang == null) return { pin_baru: true };
-        p.hash = b.pin; p.diset_pada = new window.Date().toISOString(); catat();
+        p.hash = b.pin; p.diset_pada = new window.Date().toISOString(); log('pin_set', 'lk_pin', {}, a.nama); catat();
       } else if (p.hash !== b.pin) return { ralat: 'PIN salah. Kalau lupa, minta pengurus reset PIN.' };
       return { token: a.email };
     }
@@ -113,7 +117,10 @@
         if (n === 'is_manager') d = bos;
         if (n === 'lk_akses_saya') d = A;
         if (n === 'lk_pin_status') d = Object.keys(T.pin).map(function (e) { return { email: e, diset_pada: T.pin[e].diset_pada || null, buka_hingga: T.pin[e].buka_hingga || null, dikunci: false }; });
-        if (n === 'lk_pin_reset') { T.pin[a.p_email] = { buka_hingga: '2027-12-31T00:00:00Z' }; catat(); d = true; }
+        if (n === 'lk_pin_reset') { T.pin[a.p_email] = { buka_hingga: '2027-12-31T00:00:00Z' }; log('pin_reset', 'lk_pin', { staf: (T.lk_akses.filter(function (x) { return x.email === a.p_email; })[0] || {}).nama }); catat(); d = true; }
+        if (n === 'lk_catat_muat_turun') { log('muat_turun', 'fail', { jenis: a.p_jenis }); catat(); }
+        if (n === 'lk_status_sandaran') d = { terakhir: tarikhKini() + 'T02:30:00', bilangan: 60, muat_turun: (T.lk_log.filter(function (x) { return x.butiran.jenis === 'sandaran'; }).pop() || {}).masa || null };
+        if (n === 'lk_pulih') { var x = T.lk_log.filter(function (z) { return z.id === a.p_id; })[0]; T.lk_jualan.push(x.butiran.lama); log('pulih', 'lk_jualan', { baru: x.butiran.lama }); catat(); d = true; }
         return Promise.resolve({ data: JSON.parse(JSON.stringify(d)), error: null });
       },
       functions: { invoke: function (n, o) { return Promise.resolve({ data: n === 'lk-masuk' ? masuk(o.body) : { kata_laluan: 'Contoh-Sahaja' }, error: null }); } },
@@ -148,12 +155,12 @@
     window.Date = class extends D0 { constructor() { if (arguments.length) super(...arguments); else super(D0.now() + asal); } static now() { return D0.now() + asal; } };
     window.supabase = { createClient: function () { return tiruan(T); } };
     return fetch('../index.html', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (h) {
-      var d = new DOMParser().parseFromString(h, 'text/html'), skrip = [].slice.call(d.querySelectorAll('script')).map(function (s) { return s.getAttribute('src'); }).filter(function (s) { return /^app\.js/.test(s); })[0];
+      var d = new DOMParser().parseFromString(h, 'text/html'), skrip = [].slice.call(d.querySelectorAll('script')).map(function (s) { return s.getAttribute('src'); }).filter(function (s) { return /^(eksport|app)\.js/.test(s); });
       d.querySelectorAll('script').forEach(function (n) { n.remove(); });
       d.querySelectorAll('img').forEach(function (i) { i.setAttribute('src', '../' + i.getAttribute('src')); });
       while (d.body.firstChild) document.body.appendChild(document.adoptNode(d.body.firstChild));
       palang(T);
-      var s = document.createElement('script'); s.src = '../' + skrip; document.body.appendChild(s);
+      skrip.forEach(function (n) { var s = document.createElement('script'); s.async = false; s.src = '../' + n; document.body.appendChild(s); });
     });
   }
   var ada = null; try { ada = JSON.parse(sessionStorage.getItem(KUNCI)); } catch (e) {}

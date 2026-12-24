@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body class="luar">
 <header class="hero">
@@ -59,6 +59,15 @@
       <button class="linkbtn" id="linkBtn" type="button">Hantar pautan log masuk ke e-mel</button>
       <button class="linkbtn kecil" id="keTel" type="button">Log masuk dengan no. telefon</button>
     </form>
+    <details class="notis">
+      <summary>Notis privasi</summary>
+      <p><b>Data yang disimpan:</b> nama, no. telefon dan e-mel (jika ada) staf, serta rekod jualan dan log tindakan yang anda buat dalam sistem ini.</p>
+      <p><b>Tujuan:</b> log masuk, laporan jualan dalaman dan semakan kewangan Geng Ngaji Global sahaja. Data tidak dijual atau digunakan untuk pemasaran.</p>
+      <p><b>Siapa boleh lihat:</b> anda, staf jabatan yang sama (rekod jualan sahaja) dan pengurusan.</p>
+      <p><b>Tempoh simpanan:</b> rekod jualan 7 tahun. Akaun staf dipadam 3 bulan selepas dinyahaktifkan.</p>
+      <p><b>Lokasi:</b> pelayan Supabase di Singapura.</p>
+      <p><b>Hak anda:</b> minta salinan, pembetulan atau pemadaman data anda daripada pengurus. Dengan menetapkan PIN, anda mengesahkan telah membaca notis ini.</p>
+    </details>
   </section>
 
   <section class="panel login pasang" id="pasang">
@@ -92,6 +101,7 @@
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="app.js?v=6"></script>
+<script src="eksport.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

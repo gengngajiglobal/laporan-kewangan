@@ -396,3 +396,13 @@ body.luar .pasang:not([hidden]) { display: block; }
 .legend i.pg { background: var(--good-soft); border: 1px solid var(--good); } .legend i.pw2 { background: var(--warn-soft); border: 1px solid var(--warn); }
 .legend i.pb2 { background: var(--bad-soft); border: 1px solid var(--bad); } .legend i.ps { border: 1px dashed var(--muted); }
 .x.pasti { background: var(--bad); color: var(--surface); font-size: 13px; font-weight: 600; padding: 6px 10px; }
+
+/* ---------- Log perubahan, notis privasi ---------- */
+.jejak { margin-top: 14px; max-height: 520px; overflow-y: auto; }
+.jejak-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
+.jejak-row .d { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.jejak-row .st { font-size: inherit; }
+@media (max-width: 560px) { .jejak-row { grid-template-columns: minmax(0, 1fr) auto; } .jejak-row .d { grid-column: 1 / -1; } }
+.notis { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 13.5px; }
+.notis summary { cursor: pointer; font-weight: 600; }
+.notis p { margin: 8px 0 0; color: var(--muted); }

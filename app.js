@@ -104,6 +104,10 @@
   function inView(e) { return !!e.date && e.date.slice(0, 7) === viewMonth; }
   function monthName(m) { var p = m.split('-'); return BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
   function nextMonth(m) { var p = m.split('-'); return p[1] === '12' ? (+p[0] + 1) + '-01' : p[0] + '-' + pad2(+p[1] + 1); }
+  // Staf boleh ubah hingga 7 hari selepas bulan tamat (2026: hingga 7 Januari 2027). Disemak semula oleh RLS.
+  function hariKunci(m) { return m < '2027-01' ? '2027-01-07' : nextMonth(m) + '-07'; }
+  function bulanTerbuka(m) { return todayStr() <= hariKunci(m); }
+  function bolehUbahBulan() { return isOwner || bulanTerbuka(viewMonth); }
   function monthsAvailable() {
     var set = {}, cm = curMonth(); set[cm] = 1;
     state.log.forEach(function (e) { if (e.date && e.date.slice(0, 7) <= cm) set[e.date.slice(0, 7)] = 1; });
@@ -375,7 +379,7 @@
     }), [el('th', { scope: 'col', text: prestasiMod === 'rm' ? 'Jumlah' : 'Purata' }), el('th', { scope: 'col', text: 'Trend' })]));
     var dua = penuh.slice(-2).map(function (m) { return MONTHS[+m.slice(5) - 1]; });
     return el('div', { class: 'log' }, [
-      el('div', { class: 'topbar' }, [el('div', {}, [el('h3', { text: 'Prestasi bulanan ' + th }), el('div', { class: 'muted', text: 'Tekan mana-mana bulan untuk lihat butiran jabatan itu.' })]), seg]),
+      el('div', { class: 'topbar' }, [el('div', {}, [el('h3', { text: 'Prestasi bulanan ' + th }), el('div', { class: 'muted', text: 'Tekan mana-mana bulan untuk lihat butiran jabatan itu.' })]), el('div', { class: 'ctrls' }, [seg, el('button', { class: 'btn small', type: 'button', text: 'Muat turun Excel ' + th, onclick: function () { muatExcel(th); } })])]),
       el('div', { class: 'pb-scroll' }, [el('table', { class: 'pb' }, [el('thead', {}, [kepala]), tb])]),
       el('div', { class: 'legend pb-nota' }, [
         el('span', {}, [el('i', { class: 'pg' }), document.createTextNode('80% ke atas')]), el('span', {}, [el('i', { class: 'pw2' }), document.createTextNode('50% hingga 79%')]),
@@ -415,7 +419,7 @@
     if (arch) {
       p.appendChild(el('div', { class: 'arch-note' }, [
         el('span', { class: 'chip gold', text: 'Arkib' }),
-        el('span', { text: 'Anda sedang melihat ' + monthName(viewMonth) + '. Jualan bulan ini masih boleh ditambah atau dipadam oleh yang berhak.' }),
+        el('span', { text: 'Anda sedang melihat ' + monthName(viewMonth) + (bulanTerbuka(viewMonth) ? '. Rekod masih boleh dibetulkan hingga ' + fmtDate(hariKunci(viewMonth)) + '.' : isOwner ? '. Bulan ini dikunci untuk staf. Hanya pengurus boleh membetulkannya.' : '. Bulan ini sudah dikunci. Minta pengurus jika ada pembetulan.') }),
         el('button', { class: 'btn small', type: 'button', text: 'Kembali ke ' + monthName(curMonth()), onclick: function () { setMonth(curMonth()); } })
       ]));
     }
@@ -444,7 +448,7 @@
     ]));
 
     // Borang rekod jualan
-    if (activeTab !== 'Overview' && canEditDept(activeTab)) {
+    if (activeTab !== 'Overview' && canEditDept(activeTab) && bolehUbahBulan()) {
       var vmP = viewMonth.split('-'), vmFirst = viewMonth + '-01', vmLast = ymd(new Date(+vmP[0], +vmP[1], 0));
       var dMax = arch ? vmLast : todayStr();
       var dIn = el('input', { type: 'date', id: 'entDate', value: dMax, min: vmFirst, max: dMax });
@@ -474,12 +478,13 @@
       p.appendChild(el('div', { class: 'edit-row' }, [
         sSel ? el('div', { class: 'field' }, [el('label', { for: 'entStream', text: 'Jenis' }), sSel]) : null,
         el('div', { class: 'field' }, [el('label', { for: 'entDate', text: 'Tarikh' }), dIn]),
-        el('div', { class: 'field' }, [el('label', { for: 'entAmt', text: 'Jualan (RM)' }), aIn]),
+        el('div', { class: 'field' }, [el('label', { for: 'entAmt', text: 'Duit diterima (RM)' }), aIn]),
         el('div', { class: 'field grow' }, [el('label', { for: 'entNote', text: 'Nota (pilihan)' }), nIn]),
         btnRekod
       ]));
+      p.appendChild(el('div', { class: 'ro-note', style: 'margin-top:8px', text: 'Rekod hanya duit yang sudah diterima. Jangan tulis nama atau no. telefon pelanggan dalam nota.' }));
     }
-    if (activeTab !== 'Overview' && canEditTarget(activeTab)) {
+    if (activeTab !== 'Overview' && canEditTarget(activeTab) && bolehUbahBulan()) {
       var tRow = el('div', { class: 'edit-row' });
       var medan = (streams || [{ k: '', label: '' }]).map(function (s) {
         var inp = el('input', { type: 'number', id: 'tgtIn-' + s.k, min: '0', step: '100', value: String(s.k ? streamTarget(activeTab, s) : f.target) });
@@ -535,7 +540,7 @@
           el('span', { text: e.note })
         ]);
         var who = el('span', { class: 'who', text: e.nama ? 'oleh ' + e.nama : '' });
-        var mayDel = isOwner || (punya(e.dept) && (e.lama || e.by === akses.email));
+        var mayDel = isOwner || (bolehUbahBulan() && punya(e.dept) && (e.lama || e.by === akses.email));
         list.appendChild(el('div', { class: 'log-row' }, [
           el('span', { class: 'd', text: fmtShort(e.date) }),
           el('div', {}, [noteEl, who]),
@@ -934,7 +939,8 @@
     var sec = document.getElementById('settingsSection');
     sec.textContent = '';
     document.getElementById('subtitle').textContent = 'Tetapan: akses staf dan jabatan';
-    Promise.all([sb.from('lk_akses').select('*').order('nama').then(semak), sb.rpc('lk_pin_status').then(semak)]).then(function (r) {
+    Promise.all([sb.from('lk_akses').select('*').order('nama').then(semak), sb.rpc('lk_pin_status').then(semak),
+      sb.from('lk_log').select('*').order('id', { ascending: false }).limit(200).then(semak), sb.rpc('lk_status_sandaran').then(semak)]).then(function (r) {
       var staf = r[0], pin = {};
       (r[1] || []).forEach(function (p) { pin[p.email] = p; });
       staf.forEach(function (a) { a.pin = pin[a.email] || null; });
@@ -942,6 +948,8 @@
       sec.textContent = '';
       sec.appendChild(panelStaf(staf));
       sec.appendChild(panelJabatan());
+      sec.appendChild(panelSandaran(r[3]));
+      sec.appendChild(panelLog(r[2]));
     }).catch(wfail);
   }
   // Staf tanpa e-mel diberi id dalaman, kerana akaun Supabase memerlukan e-mel
@@ -1093,6 +1101,107 @@
       } })
     ]));
     return p;
+  }
+
+  // ---------- Excel, sandaran dan log perubahan ----------
+  function simpanFail(blob, nama, jenis) {
+    var a = el('a', { href: URL.createObjectURL(blob), download: nama });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
+    return sb.rpc('lk_catat_muat_turun', { p_jenis: jenis }).then(semak).catch(function () {});
+  }
+  function muatExcel(th) {
+    var G = window.LK_XLSX.GAYA, cm = curMonth();
+    var bulan = monthsAvailable().filter(function (m) { return m.slice(0, 4) === th; }).reverse();
+    function K(v) { return { v: v, s: G.kepala }; }
+    var ring = [[{ v: 'Laporan Kewangan Geng Ngaji Global ' + th, s: G.tajuk }], ['Dijana ' + fmtDate(todayStr()) + '. Jualan = duit yang sudah diterima.' + (bulan.indexOf(cm) >= 0 ? ' ' + monthName(cm) + ' belum lengkap.' : '')], [],
+      [K('Jabatan'), K('Perkara')].concat(bulan.map(function (m) { return K(monthName(m)); }), [K('Jumlah')])];
+    var semua = { j: bulan.map(function () { return 0; }), t: bulan.map(function () { return 0; }) };
+    function kumpul(nama, j, t, tebal) {
+      var rm = tebal ? G.rmTebal : G.rm, pc = tebal ? G.peratusTebal : G.peratus, tambah = function (a, b) { return Math.round((a + b) * 100) / 100; };
+      var sj = j.reduce(tambah, 0), st = t.reduce(tambah, 0), S = function (v, s) { return { v: v, s: s }; };
+      ring.push([nama, 'Jualan (RM)'].concat(j.map(function (v) { return S(v, rm); }), [S(sj, G.rmTebal)]));
+      ring.push([null, 'Target (RM)'].concat(t.map(function (v) { return S(v, rm); }), [S(st, G.rmTebal)]));
+      ring.push([null, 'Pencapaian'].concat(j.map(function (v, i) { return t[i] > 0 ? S(v / t[i], pc) : null; }), [st > 0 ? S(sj / st, G.peratusTebal) : null]));
+    }
+    DEPTS.forEach(function (d) {
+      var x = bulan.map(function (m) { return angkaBulan(KEYS[d], m); });
+      x.forEach(function (v, i) { semua.j[i] = Math.round((semua.j[i] + v.jual) * 100) / 100; semua.t[i] += v.sasar; });
+      kumpul(d, x.map(function (v) { return v.jual; }), x.map(function (v) { return v.sasar; }));
+    });
+    kumpul('KESELURUHAN', semua.j, semua.t, true);
+    var rekod = [[K('Tarikh'), K('Jabatan'), K('Jenis'), K('Jumlah (RM)'), K('Nota'), K('Direkod oleh')]].concat(
+      state.log.filter(function (e) { return e.date.slice(0, 4) === th; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (e) {
+        return [{ v: e.date, s: G.tarikh }, BYKEY[e.dept] || e.dept, e.stream ? streamLabel(e) : '', { v: e.amount, s: G.rm }, e.note || '', e.nama || ''];
+      }));
+    var blob = window.LK_XLSX.buat([{ nama: 'Ringkasan', lebar: [20, 14].concat(bulan.map(function () { return 16; }), [16]), baris: ring }, { nama: 'Rekod jualan', lebar: [12, 18, 16, 14, 46, 22], baris: rekod }]);
+    simpanFail(blob, 'Laporan-Kewangan-GNG-' + th + '.xlsx', 'Excel ' + th); toast('Excel ' + th + ' dimuat turun');
+  }
+  function masaPendek(s) { var d = new Date(s); return fmtShort(ymd(d)) + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function panelSandaran(s) {
+    s = s || {};
+    var lama = !s.muat_turun || new Date() - new Date(s.muat_turun) > 30 * 864e5;
+    return el('div', { class: 'panel' }, [
+      el('h2', { text: 'Sandaran data' }),
+      el('div', { class: 'muted', text: 'Salinan automatik dibuat setiap hari, 2:30 pagi, dan disimpan 60 hari.' + (s.terakhir ? ' Terakhir: ' + masaPendek(s.terakhir) + '.' : '') }),
+      el('div', { class: 'k-actions', style: 'justify-content:flex-start;margin-top:14px' }, [
+        el('button', { class: 'btn primary', type: 'button', text: 'Muat turun sandaran penuh', onclick: function (ev) {
+          var b = ev.currentTarget, nama = ['lk_jualan', 'lk_target', 'lk_jabatan', 'lk_projek', 'lk_akses']; b.disabled = true;
+          Promise.all([semuaBaris('lk_jualan', ['tarikh', 'id']), semuaBaris('lk_target', ['bulan', 'jabatan', 'aliran']), semuaBaris('lk_jabatan', ['tahun', 'kod']), semuaBaris('lk_projek', ['id']), semuaBaris('lk_akses', ['email']), semuaBaris('lk_log', ['id'])]).then(function (r) {
+            var o = { dijana: new Date().toISOString() }; nama.concat('lk_log').forEach(function (n, i) { o[n] = r[i]; });
+            return simpanFail(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }), 'Sandaran-Laporan-Kewangan-' + todayStr() + '.json', 'sandaran');
+          }).then(function () { toast('Sandaran dimuat turun. Simpan di tempat selamat.'); renderTetapan(); }).catch(function (e) { b.disabled = false; wfail(e); });
+        } }),
+        el('span', { class: 'chip ' + (lama ? 'warn' : 'good'), text: s.muat_turun ? 'Kali terakhir ' + fmtDate(ymd(new Date(s.muat_turun))) : 'Belum pernah dimuat turun' })
+      ]),
+      el('div', { class: 'ro-note', style: 'margin-top:10px', text: 'Muat turun sekali sebulan dan simpan di luar sistem ini. Fail mengandungi no. telefon staf, jadi jangan kongsi.' })
+    ]);
+  }
+  var logJenis = 'semua';
+  function ayatLog(x) {
+    var b = x.butiran || {}, l = b.lama || {}, n = b.baru || {}, d = b.baru || b.lama || {};
+    var kata = { tambah: 'menambah', ubah: 'mengubah', padam: 'memadam', pulih: 'memulihkan' }[x.tindakan] || x.tindakan;
+    function jab(k, th) { var r = state.depts.filter(function (z) { return z.kod === k && (!th || z.tahun === +th); })[0]; return r ? r.nama : namaTerakhir(k); }
+    if (x.tindakan === 'pin_set') return 'menetapkan PIN';
+    if (x.tindakan === 'pin_reset') return 'mereset PIN ' + (b.staf || '');
+    if (x.tindakan === 'muat_turun') return 'memuat turun ' + (b.jenis || 'fail');
+    if (x.jadual === 'lk_jualan') return kata + ' jualan ' + rm(Number(d.jumlah)) + ' \u00b7 ' + jab(d.jabatan, String(d.tarikh).slice(0, 4)) + ' \u00b7 ' + fmtDate(d.tarikh) + (d.nota ? ' \u00b7 ' + d.nota : '');
+    if (x.jadual === 'lk_target') return 'menetapkan target ' + jab(d.jabatan, d.bulan.slice(0, 4)) + (d.aliran ? ' (' + streamLabel({ date: d.bulan + '-01', dept: d.jabatan, stream: d.aliran }) + ')' : '') + ' ' + monthName(d.bulan) + ': ' + (b.lama ? rm(Number(l.jumlah)) + ' \u2192 ' : '') + rm(Number(n.jumlah));
+    if (x.jadual === 'lk_akses') {
+      var u = [];
+      if (b.lama && b.baru) {
+        if (l.nama !== n.nama) u.push('nama'); if (n.tel_ditukar) u.push('no. telefon'); if (n.emel_ditukar) u.push('e-mel');
+        if (JSON.stringify(l.jabatan) !== JSON.stringify(n.jabatan)) u.push('jabatan: ' + ((n.jabatan || []).map(function (k) { return jab(k); }).join(', ') || 'tiada'));
+        [['lihat_semua', 'lihat semua'], ['ubah_target', 'ubah target'], ['edit_projek', 'edit projek'], ['aktif', 'aktif']].forEach(function (p) { if (l[p[0]] !== n[p[0]]) u.push(p[1] + ': ' + (n[p[0]] ? 'ya' : 'tidak')); });
+      }
+      return kata + ' akses staf ' + (d.nama || '') + (u.length ? ' (' + u.join('; ') + ')' : '');
+    }
+    if (x.jadual === 'lk_jabatan') return kata + ' jabatan ' + (d.nama || '') + ' ' + (d.tahun || '');
+    return kata + ' projek ' + ((d.data || {}).name || d.id || '');
+  }
+  function panelLog(log) {
+    var p = el('div', { class: 'panel' }), isi = el('div', { class: 'jejak' });
+    var J = [['semua', 'Semua'], ['lk_jualan', 'Jualan'], ['lk_target', 'Target'], ['lain', 'Akses & lain-lain']];
+    var seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Jenis log' });
+    function lukis() {
+      seg.textContent = ''; isi.textContent = '';
+      J.forEach(function (j) { seg.appendChild(el('button', { type: 'button', text: j[1], 'aria-pressed': String(logJenis === j[0]), onclick: function () { logJenis = j[0]; lukis(); } })); });
+      var senarai = log.filter(function (x) { return logJenis === 'semua' || (logJenis === 'lain' ? ['lk_jualan', 'lk_target'].indexOf(x.jadual) < 0 : x.jadual === logJenis); });
+      if (!senarai.length) isi.appendChild(el('div', { class: 'chart-empty', text: 'Belum ada perubahan direkod.' }));
+      senarai.forEach(function (x) {
+        var hilang = x.jadual === 'lk_jualan' && x.tindakan === 'padam' && !state.log.some(function (e) { return e.id === x.butiran.lama.id; });
+        isi.appendChild(el('div', { class: 'jejak-row' }, [
+          el('span', { class: 'd', text: masaPendek(x.masa) }),
+          el('span', { class: x.tindakan === 'padam' ? 'st bad' : '' }, [el('b', { text: x.nama + ' ' }), document.createTextNode(ayatLog(x))]),
+          hilang ? el('button', { class: 'btn small', type: 'button', text: 'Pulihkan', onclick: function (ev) {
+            var b = ev.currentTarget; b.disabled = true;
+            sb.rpc('lk_pulih', { p_id: x.id }).then(semak).then(function (ok) { if (!ok) throw {}; toast('Rekod dipulihkan'); return muat(); }).then(renderTetapan).catch(function (e) { b.disabled = false; wfail(e); });
+          } }) : null
+        ]));
+      });
+    }
+    p.appendChild(el('div', { class: 'topbar' }, [el('div', {}, [el('h2', { text: 'Log perubahan' }), el('div', { class: 'muted', text: '200 perubahan terkini. Log tidak boleh diubah atau dipadam oleh sesiapa dalam sistem ini.' })]), seg]));
+    p.appendChild(isi); lukis(); return p;
   }
 
   // ---------- data ----------
