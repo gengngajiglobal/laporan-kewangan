@@ -327,6 +327,64 @@
       el('div', { class: 'remain', text: remainText(tg, cu) })
     ]);
   }
+  // ---------- prestasi bulanan (Overview) ----------
+  var prestasiMod = 'pct'; // pct | rm
+  function angkaBulan(kod, m) {
+    var s = STREAMS[kod], semua = state.log.filter(function (e) { return e.dept === kod && e.date.slice(0, 7) === m; });
+    return { jual: jumlahkan(semua), sasar: s ? s.reduce(function (a, x) { return a + targetVal(kod, x.k, m); }, 0) : targetVal(kod, '', m) };
+  }
+  function panelBulanan() {
+    var th = viewMonth.slice(0, 4), cm = curMonth(), ada = monthsAvailable().filter(function (m) { return m.slice(0, 4) === th; });
+    var bulan = [], mula = +ada[ada.length - 1].slice(5);
+    for (var i = mula; i <= 12; i++) bulan.push(th + '-' + pad2(i));
+    var penuh = bulan.filter(function (m) { return m < cm; }); // bulan semasa belum lengkap, jadi tidak masuk purata dan trend
+    function pct(x) { return x.sasar > 0 ? x.jual / x.sasar * 100 : null; }
+    function tanda(v) { return v === null ? '\u2013' : v.toFixed(0) + '%'; }
+    function baris(nama, ambil, dept) {
+      var data = {}; bulan.forEach(function (m) { if (m <= cm) data[m] = ambil(m); });
+      var j = penuh.reduce(function (a, m) { a.jual += data[m].jual; a.sasar += data[m].sasar; return a; }, { jual: 0, sasar: 0 });
+      var a = pct(data[penuh[penuh.length - 2]] || {}), b = pct(data[penuh[penuh.length - 1]] || {});
+      if (a === undefined) a = null; if (b === undefined) b = null;
+      var beza = penuh.length > 1 && a !== null && b !== null ? Math.round(b) - Math.round(a) : null;
+      var tr = el('tr', { class: dept ? '' : 'jumlah' }, [el('th', { scope: 'row', text: nama })]);
+      bulan.forEach(function (m) {
+        var x = data[m]; if (!x) { tr.appendChild(el('td', { class: 'kosong', text: '\u00b7' })); return; }
+        var v = pct(x), teks = prestasiMod === 'rm' ? rmShort(x.jual) : tanda(v);
+        var cls = m === cm ? 'semasa' : v === null ? 'muted' : levelOf(v).cls;
+        var tajuk = nama + ', ' + monthName(m) + ': ' + rm(x.jual) + ' daripada ' + rm(x.sasar) + ' (' + tanda(v) + ')';
+        tr.appendChild(el('td', {}, [el('button', { type: 'button', class: 'sel ' + cls, title: tajuk, 'aria-label': tajuk, text: teks, onclick: function () {
+          if (dept) activeTab = dept;
+          setMonth(m); window.scrollTo({ top: 0, behavior: 'smooth' });
+        } })]));
+      });
+      tr.appendChild(el('td', { class: 'ringkas', text: penuh.length ? (prestasiMod === 'rm' ? rmShort(j.jual) : tanda(pct(j))) : '\u2013' }));
+      tr.appendChild(el('td', { class: 'ringkas' }, [beza === null ? el('span', { class: 'muted', text: '\u2013' }) :
+        el('span', { class: 'st ' + (beza > 0 ? 'good' : beza < 0 ? 'bad' : 'muted'), text: beza > 0 ? '\u25B2 naik ' + beza : beza < 0 ? '\u25BC turun ' + (-beza) : 'sama' })]));
+      return tr;
+    }
+    var seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Unit prestasi' });
+    [['pct', '% target'], ['rm', 'RM']].forEach(function (u) {
+      seg.appendChild(el('button', { type: 'button', text: u[1], 'aria-pressed': String(prestasiMod === u[0]), onclick: function () { prestasiMod = u[0]; renderSales(); } }));
+    });
+    var tb = el('tbody', {}, DEPTS.map(function (d) { return baris(d, function (m) { return angkaBulan(KEYS[d], m); }, d); }));
+    tb.appendChild(baris('Keseluruhan', function (m) {
+      return DEPTS.reduce(function (a, d) { var x = angkaBulan(KEYS[d], m); a.jual = Math.round((a.jual + x.jual) * 100) / 100; a.sasar += x.sasar; return a; }, { jual: 0, sasar: 0 });
+    }, null));
+    var kepala = el('tr', {}, [el('th', { scope: 'col', text: 'Jabatan' })].concat(bulan.map(function (m) {
+      return el('th', { scope: 'col', class: m === cm ? 'kini' : '', text: MONTHS[+m.slice(5) - 1] });
+    }), [el('th', { scope: 'col', text: prestasiMod === 'rm' ? 'Jumlah' : 'Purata' }), el('th', { scope: 'col', text: 'Trend' })]));
+    var dua = penuh.slice(-2).map(function (m) { return MONTHS[+m.slice(5) - 1]; });
+    return el('div', { class: 'log' }, [
+      el('div', { class: 'topbar' }, [el('div', {}, [el('h3', { text: 'Prestasi bulanan ' + th }), el('div', { class: 'muted', text: 'Tekan mana-mana bulan untuk lihat butiran jabatan itu.' })]), seg]),
+      el('div', { class: 'pb-scroll' }, [el('table', { class: 'pb' }, [el('thead', {}, [kepala]), tb])]),
+      el('div', { class: 'legend pb-nota' }, [
+        el('span', {}, [el('i', { class: 'pg' }), document.createTextNode('80% ke atas')]), el('span', {}, [el('i', { class: 'pw2' }), document.createTextNode('50% hingga 79%')]),
+        el('span', {}, [el('i', { class: 'pb2' }), document.createTextNode('Bawah 50%')]), el('span', {}, [el('i', { class: 'ps' }), document.createTextNode('Bulan semasa, belum lengkap')]),
+        dua.length === 2 ? el('span', { text: 'Trend: beza mata peratus ' + dua[0] + ' ke ' + dua[1] }) : null
+      ])
+    ]);
+  }
+
   function renderSales() {
     var p = document.getElementById('salesPanel');
     p.textContent = '';
@@ -501,6 +559,7 @@
         ]));
       });
       p.appendChild(bd);
+      p.appendChild(panelBulanan());
     }
     p.appendChild(lg);
   }
