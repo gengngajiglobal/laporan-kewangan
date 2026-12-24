@@ -970,13 +970,12 @@
   function borangStaf(a, baru) {
     var nama = el('input', { type: 'text', value: a.nama || '', maxlength: '60', placeholder: 'Nama', 'aria-label': 'Nama staf' });
     var telIn = el('input', { type: 'tel', value: paparTel(a.tel), maxlength: '20', placeholder: 'No. telefon, contoh 012-345 6789', 'aria-label': 'No. telefon staf', autocomplete: 'off' });
-    var emel = el('input', { type: 'email', value: emelTiruan(a.email) ? '' : a.email || '', placeholder: baru ? 'E-mel (pilihan)' : 'Tiada e-mel', 'aria-label': 'E-mel staf', autocomplete: 'off' });
-    if (!baru) emel.readOnly = true;
+    var emel = el('input', { type: 'email', value: emelTiruan(a.email) ? '' : a.email || '', placeholder: 'E-mel (pilihan)', 'aria-label': 'E-mel staf', autocomplete: 'off' });
     var jab = jabatanPilihan().map(function (d) { var k = kotak(d.nama, (a.jabatan || []).indexOf(d.kod) >= 0); k.kod = d.kod; return k; });
     var semua = kotak('Lihat semua jabatan', a.lihat_semua), tgt = kotak('Ubah target', a.ubah_target), prj = kotak('Edit Special Project', a.edit_projek);
     var aktif = kotak('Aktif', baru || a.aktif);
     function simpan() {
-      var e = baru ? emel.value.trim().toLowerCase() : a.email, t = normTel(telIn.value);
+      var e = emel.value.trim().toLowerCase() || (!baru && emelTiruan(a.email) ? a.email : ''), t = normTel(telIn.value);
       if (!nama.value.trim()) { toast('Isi nama staf'); nama.focus(); return; }
       if (t && !/^01\d{8,9}$/.test(t)) { toast('No. telefon tidak betul, contoh 012-345 6789'); telIn.focus(); return; }
       if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { toast('E-mel tidak betul'); emel.focus(); return; }
@@ -986,7 +985,7 @@
       var row = { email: e, tel: t || null, nama: nama.value.trim(), jabatan: lama.concat(jab.filter(function (j) { return j.cb.checked; }).map(function (j) { return j.kod; })),
         lihat_semua: semua.cb.checked, ubah_target: tgt.cb.checked, edit_projek: prj.cb.checked, aktif: aktif.cb.checked };
       var q = baru ? sb.from('lk_akses').insert(row) : sb.from('lk_akses').update(row).eq('email', a.email);
-      return q.select('email').then(semakBaris).then(function () { toast('Akses ' + (row.nama || e) + ' disimpan'); renderTetapan(); })
+      return q.select('email').then(semakBaris).then(function () { toast('Akses ' + row.nama + ' disimpan' + (!baru && e !== a.email ? '. Staf perlu log masuk semula.' : '')); return muat(); }).then(renderTetapan)
         .catch(function (err) { if (err && err.code === '23505') toast('No. telefon atau e-mel ini sudah didaftarkan'); else wfail(err); });
     }
     var tindakan = [el('button', { class: 'btn small primary', type: 'button', text: baru ? 'Tambah staf' : 'Simpan', onclick: simpan })];
@@ -1016,7 +1015,8 @@
       tetapanMesej = null;
     }
     return el('div', { class: 'staf' + (!baru && !a.aktif ? ' mati' : '') }, [
-      el('div', { class: 'staf-id' }, [nama, telIn, emel]),
+      !baru && !a.aktif ? el('div', {}, [el('span', { class: 'chip bad', text: 'Tidak aktif: tidak boleh log masuk' })]) : null,
+      el('div', { class: 'staf-id' }, [['Nama', nama], ['No. telefon', telIn], ['E-mel (pilihan)', emel]].map(function (m) { return el('label', { class: 'field' }, [el('span', { text: m[0] }), m[1]]); })),
       el('div', { class: 'perm-boxes' }, jab.map(function (j) { return j.node; })),
       el('div', { class: 'perm-boxes khas' }, [semua.node, tgt.node, prj.node, baru ? null : aktif.node]),
       el('div', { class: 'k-actions' }, tindakan.concat(baru ? [] : [el('span', { class: 'chip ' + statusPin(a)[0], text: statusPin(a)[1] })])), hasil

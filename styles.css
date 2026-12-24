@@ -350,10 +350,11 @@ body.luar .hero { padding-bottom: 24px; }
 .login .msg { color: var(--bad); font-size: 13.5px; min-height: 1.5em; margin: 0; }
 .linkbtn { background: none; border: 0; padding: 4px; color: var(--accent-text); font-weight: 600; cursor: pointer; text-decoration: underline; justify-self: center; }
 input[type="email"], input[type="password"], input[type="tel"] { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-width: 0; max-width: 100%; }
-input[readonly] { color: var(--muted); }
 .trial { background: var(--gold-soft); color: var(--gold-ink); padding: 10px 16px; border-radius: 10px; font-size: 14px; }
 .staf { border-top: 1px solid var(--line); padding: 16px 0; display: grid; gap: 12px; margin-top: 14px; }
-.staf.mati { opacity: .6; }
+.staf-id .field span { font-size: 13px; color: var(--muted); font-weight: 500; }
+.staf-id input, .jab-row input { width: 100%; color: var(--ink); }
+.staf-id input::placeholder { color: var(--muted); opacity: .75; }
 .staf-id { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
 .staf .k-actions { justify-content: flex-start; }
 .perm-boxes.khas { padding-top: 10px; border-top: 1px dashed var(--line); }
