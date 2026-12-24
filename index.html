@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://umbfgutbsgqtxoqykjyn.supabase.co; form-action 'none'; base-uri 'none'">
+<title>Laporan Kewangan</title>
+<link rel="icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="luar">
+<header class="hero">
+  <div class="inner">
+    <div class="hero-top">
+      <div>
+        <div class="brand"><img class="logo" src="assets/logo.png" alt="Geng Ngaji Global" width="114" height="64"><div><h1>Laporan Kewangan</h1>
+        <div class="date" id="today"></div>
+        <div class="date" id="subtitle"></div>
+      </div></div></div>
+      <div class="hero-side" id="role"></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <nav class="tabs" role="tablist" id="tabs" aria-label="Jabatan"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel notice" id="notice" aria-live="polite">
+    <h2 id="noticeTitle">Memuatkan data</h2>
+    <p id="noticeText"></p>
+  </section>
+
+  <section class="panel login" id="loginPanel" hidden>
+    <h2>Log masuk</h2>
+    <p class="muted">Guna e-mel yang didaftarkan oleh pengurus.</p>
+    <form id="loginForm">
+      <div class="field"><label for="email">E-mel</label><input type="email" id="email" name="email" autocomplete="username" required></div>
+      <div class="field"><label for="password">Kata laluan</label><input type="password" id="password" name="password" autocomplete="current-password" required></div>
+      <p class="msg" id="loginMsg" role="alert"></p>
+      <button class="btn primary" id="loginBtn" type="submit">Log masuk</button>
+      <button class="linkbtn" id="linkBtn" type="button">Hantar pautan log masuk ke e-mel</button>
+    </form>
+  </section>
+
+  <section class="panel login" id="pwPanel" hidden>
+    <h2>Tetapkan kata laluan</h2>
+    <p class="muted">Pilih kata laluan sendiri, sekurang-kurangnya 10 aksara.</p>
+    <form id="pwForm">
+      <div class="field"><label for="baru">Kata laluan baru</label><input type="password" id="baru" name="baru" autocomplete="new-password" required></div>
+      <div class="field"><label for="ulang">Ulang kata laluan</label><input type="password" id="ulang" name="ulang" autocomplete="new-password" required></div>
+      <p class="msg" id="pwMsg" role="alert"></p>
+      <button class="btn primary" type="submit">Simpan kata laluan</button>
+      <button class="linkbtn" id="pwBatal" type="button">Batal</button>
+    </form>
+  </section>
+
+  <div class="trial" id="trialNote" hidden>Tempoh percubaan hingga 31 Disember 2026. Teruskan merekod jualan dalam Dashboard Manager lama. Rekod percubaan di sini akan diganti dengan salinan terakhir.</div>
+
+  <section class="panel" id="salesPanel" aria-live="polite" hidden></section>
+
+  <section id="projectSection" hidden></section>
+
+  <section id="settingsSection" hidden></section>
+
+  <section class="panel" id="addPanel" hidden>
+    <h2>Tambah tugasan</h2>
+    <div class="add-form">
+      <div class="field grow">
+        <label for="newTitle">Tugasan</label>
+        <input type="text" id="newTitle" placeholder="Contoh: Hubungi AJK surau untuk tarikh bengkel" maxlength="200">
+      </div>
+      <div class="field">
+        <label for="newDept">Jabatan</label>
+        <select id="newDept"></select>
+      </div>
+      <div class="field">
+        <label for="newCat">Jenis</label>
+        <select id="newCat">
+          <option value="Urgent">Urgent</option>
+          <option value="Daily">Daily</option>
+          <option value="Weekly">Weekly</option>
+          <option value="Monthly">Monthly</option>
+        </select>
+      </div>
+      <button class="btn primary" id="addBtn" type="button">Tambah tugasan</button>
+    </div>
+  </section>
+
+  <section id="taskSection" hidden>
+    <div class="topbar" style="margin-bottom:12px">
+      <h2>Papan tugasan</h2>
+      <label class="muted" style="display:flex;gap:8px;align-items:center;cursor:pointer">
+        <input type="checkbox" id="hideDone" style="accent-color:var(--accent)"> Sembunyi tugasan siap
+      </label>
+    </div>
+    <div class="board" id="board"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

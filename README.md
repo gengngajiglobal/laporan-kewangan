@@ -1,0 +1,14 @@
+# Laporan Kewangan
+
+Laporan jualan lawan target setiap jabatan Geng Ngaji Global, bersama tugasan dan Special Project.
+Page: https://gengngajiglobal.github.io/laporan-kewangan/
+
+**Repo ini public.** Jangan commit kunci `service_role`, kata laluan, e-mel staf atau data jualan.
+
+- `index.html`, `styles.css`, `app.js`: halaman (tiada langkah build)
+- `config.js`: alamat Supabase, kunci `anon` dan tarikh mula
+- `supabase/functions/lk-staf`: Edge Function untuk akaun staf (pengurus sahaja)
+- Database: Supabase GNG-Hub, jadual `lk_*`. Akses ikut jabatan dikawal oleh RLS. Sejarah migrasi bermula `laporan_kewangan_`.
+
+Jabatan disimpan ikut tahun dalam `lk_jabatan`, jadi perubahan 2027 tidak mengubah laporan 2026.
+Akses staf dan jabatan diurus dalam tab **Tetapan**.
