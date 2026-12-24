@@ -7,7 +7,8 @@ Page: https://gengngajiglobal.github.io/laporan-kewangan/
 
 - `index.html`, `styles.css`, `app.js`: halaman (tiada langkah build)
 - `config.js`: alamat Supabase, kunci `anon` dan tarikh mula
-- `supabase/functions/lk-staf`: Edge Function untuk akaun staf (pengurus sahaja)
+- `supabase/functions/lk-masuk`: log masuk staf dengan no. telefon + PIN 6 digit (PIN pertama dipilih sendiri; pengurus reset dalam Tetapan)
+- `supabase/functions/lk-staf`: kata laluan untuk staf yang guna e-mel (pengurus sahaja)
 - Database: Supabase GNG-Hub, jadual `lk_*`. Akses ikut jabatan dikawal oleh RLS. Sejarah migrasi bermula `laporan_kewangan_`.
 
 Jabatan disimpan ikut tahun dalam `lk_jabatan`, jadi perubahan 2027 tidak mengubah laporan 2026.

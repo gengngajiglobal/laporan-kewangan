@@ -60,6 +60,9 @@
   }
 
 
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
   // ---------- akses (disemak semula oleh RLS dalam database) ----------
   function punya(kod) { return !!akses && akses.jabatan.indexOf(kod) >= 0; }
   function canEditDept(dept) { return isOwner || punya(KEYS[dept]); }
@@ -264,7 +267,7 @@
     var nama = isOwner ? 'Pengurus' : akses.nama || akses.email;
     r.appendChild(el('span', { class: 'rolechip' }, [
       el('span', { text: nama }),
-      el('button', { type: 'button', text: 'Kata laluan', onclick: function () { tunjukLogin('pwPanel'); } }),
+      akses && akses.tel && !isOwner ? null : el('button', { type: 'button', text: 'Kata laluan', onclick: function () { tunjukLogin('pwPanel'); } }),
       el('button', { type: 'button', text: 'Log keluar', onclick: function () { sb.auth.signOut({ scope: 'local' }); } })
     ]));
   }
@@ -941,32 +944,62 @@
     var sec = document.getElementById('settingsSection');
     sec.textContent = '';
     document.getElementById('subtitle').textContent = 'Tetapan: akses staf dan jabatan';
-    sb.from('lk_akses').select('*').order('nama').then(semak).then(function (staf) {
+    Promise.all([sb.from('lk_akses').select('*').order('nama').then(semak), sb.rpc('lk_pin_status').then(semak)]).then(function (r) {
+      var staf = r[0], pin = {};
+      (r[1] || []).forEach(function (p) { pin[p.email] = p; });
+      staf.forEach(function (a) { a.pin = pin[a.email] || null; });
       if (activeTab !== TETAPAN) return;
       sec.textContent = '';
       sec.appendChild(panelStaf(staf));
       sec.appendChild(panelJabatan());
     }).catch(wfail);
   }
+  // Staf tanpa e-mel diberi id dalaman, kerana akaun Supabase memerlukan e-mel
+  var DOMAIN_TEL = '@laporan-kewangan.invalid';
+  function emelTiruan(e) { return (e || '').slice(-DOMAIN_TEL.length) === DOMAIN_TEL; }
+  function normTel(t) { var d = String(t || '').replace(/\D/g, ''); return /^60/.test(d) ? '0' + d.slice(2) : /^1/.test(d) ? '0' + d : d; }
+  function paparTel(t) { return t ? t.slice(0, 3) + '-' + t.slice(3, -4) + ' ' + t.slice(-4) : ''; }
+  function statusPin(a) {
+    if (!a.tel) return ['muted', 'Belum ada no. telefon'];
+    var p = a.pin;
+    if (p && p.dikunci) return ['bad', 'Dikunci: PIN salah terlalu banyak kali'];
+    if (p && p.diset_pada) return ['good', 'PIN diset ' + fmtDate(ymd(new Date(p.diset_pada)))];
+    if (p && p.buka_hingga && new Date(p.buka_hingga) > new Date()) return ['warn', 'Belum set PIN, boleh diset hingga ' + fmtDate(ymd(new Date(p.buka_hingga)))];
+    return ['bad', 'Tempoh set PIN tamat, tekan Reset PIN'];
+  }
   function borangStaf(a, baru) {
     var nama = el('input', { type: 'text', value: a.nama || '', maxlength: '60', placeholder: 'Nama', 'aria-label': 'Nama staf' });
-    var emel = el('input', { type: 'email', value: a.email || '', placeholder: 'nama@contoh.com', 'aria-label': 'E-mel staf', autocomplete: 'off' });
+    var telIn = el('input', { type: 'tel', value: paparTel(a.tel), maxlength: '20', placeholder: 'No. telefon, contoh 012-345 6789', 'aria-label': 'No. telefon staf', autocomplete: 'off' });
+    var emel = el('input', { type: 'email', value: emelTiruan(a.email) ? '' : a.email || '', placeholder: baru ? 'E-mel (pilihan)' : 'Tiada e-mel', 'aria-label': 'E-mel staf', autocomplete: 'off' });
     if (!baru) emel.readOnly = true;
     var jab = jabatanPilihan().map(function (d) { var k = kotak(d.nama, (a.jabatan || []).indexOf(d.kod) >= 0); k.kod = d.kod; return k; });
     var semua = kotak('Lihat semua jabatan', a.lihat_semua), tgt = kotak('Ubah target', a.ubah_target), prj = kotak('Edit Special Project', a.edit_projek);
     var aktif = kotak('Aktif', baru || a.aktif);
     function simpan() {
-      var e = emel.value.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { toast('Masukkan e-mel yang sah'); emel.focus(); return Promise.resolve(); }
+      var e = baru ? emel.value.trim().toLowerCase() : a.email, t = normTel(telIn.value);
+      if (!nama.value.trim()) { toast('Isi nama staf'); nama.focus(); return; }
+      if (t && !/^01\d{8,9}$/.test(t)) { toast('No. telefon tidak betul, contoh 012-345 6789'); telIn.focus(); return; }
+      if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { toast('E-mel tidak betul'); emel.focus(); return; }
+      if (!e && !t) { toast('Isi no. telefon staf'); telIn.focus(); return; }
+      if (!e) e = 'staf-' + Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(6)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('') + DOMAIN_TEL;
       var lama = (a.jabatan || []).filter(function (k) { return !jab.some(function (j) { return j.kod === k; }); });
-      var row = { email: e, nama: nama.value.trim(), jabatan: lama.concat(jab.filter(function (j) { return j.cb.checked; }).map(function (j) { return j.kod; })),
+      var row = { email: e, tel: t || null, nama: nama.value.trim(), jabatan: lama.concat(jab.filter(function (j) { return j.cb.checked; }).map(function (j) { return j.kod; })),
         lihat_semua: semua.cb.checked, ubah_target: tgt.cb.checked, edit_projek: prj.cb.checked, aktif: aktif.cb.checked };
       var q = baru ? sb.from('lk_akses').insert(row) : sb.from('lk_akses').update(row).eq('email', a.email);
       return q.select('email').then(semakBaris).then(function () { toast('Akses ' + (row.nama || e) + ' disimpan'); renderTetapan(); })
-        .catch(function (err) { if (err && err.code === '23505') toast('E-mel ini sudah ada dalam senarai'); else wfail(err); });
+        .catch(function (err) { if (err && err.code === '23505') toast('No. telefon atau e-mel ini sudah didaftarkan'); else wfail(err); });
     }
     var tindakan = [el('button', { class: 'btn small primary', type: 'button', text: baru ? 'Tambah staf' : 'Simpan', onclick: simpan })];
-    if (!baru) tindakan.push(el('button', { class: 'btn small', type: 'button', text: 'Beri kata laluan baru', onclick: function (ev) {
+    if (!baru && a.tel) tindakan.push(el('button', { class: 'btn small', type: 'button', text: 'Reset PIN', onclick: function (ev) {
+      var b = ev.currentTarget;
+      if (b.dataset.pasti !== '1') { b.dataset.pasti = '1'; b.textContent = 'Pasti reset PIN?'; return; }
+      b.disabled = true;
+      sb.rpc('lk_pin_reset', { p_email: a.email }).then(semak).then(function (ok) {
+        if (!ok) throw { code: '42501' };
+        toast('PIN ' + a.nama + ' direset. Staf pilih PIN baru semasa log masuk.'); renderTetapan();
+      }).catch(function (e) { b.disabled = false; wfail(e); });
+    } }));
+    else if (!baru) tindakan.push(el('button', { class: 'btn small', type: 'button', text: 'Beri kata laluan baru', onclick: function (ev) {
       var b = ev.currentTarget; b.disabled = true;
       sb.functions.invoke('lk-staf', { body: { email: a.email } }).then(function (r) {
         b.disabled = false;
@@ -983,16 +1016,16 @@
       tetapanMesej = null;
     }
     return el('div', { class: 'staf' + (!baru && !a.aktif ? ' mati' : '') }, [
-      el('div', { class: 'staf-id' }, [nama, emel]),
+      el('div', { class: 'staf-id' }, [nama, telIn, emel]),
       el('div', { class: 'perm-boxes' }, jab.map(function (j) { return j.node; })),
       el('div', { class: 'perm-boxes khas' }, [semua.node, tgt.node, prj.node, baru ? null : aktif.node]),
-      el('div', { class: 'k-actions' }, tindakan), hasil
+      el('div', { class: 'k-actions' }, tindakan.concat(baru ? [] : [el('span', { class: 'chip ' + statusPin(a)[0], text: statusPin(a)[1] })])), hasil
     ]);
   }
   function panelStaf(staf) {
     var p = el('div', { class: 'panel' }, [
       el('h2', { text: 'Akses staf' }),
-      el('div', { class: 'muted', text: 'Staf hanya nampak jabatan yang ditanda. Simpan akses dahulu, kemudian beri kata laluan.' })
+      el('div', { class: 'muted', text: 'Isi no. telefon dan tandakan jabatan, kemudian hantar link page ini kepada staf. Staf pilih PIN 6 digit sendiri dalam masa 7 hari.' })
     ]);
     staf.forEach(function (a) { p.appendChild(borangStaf(a, false)); });
     p.appendChild(el('h3', { class: 'anak', text: 'Tambah staf' }));
@@ -1119,7 +1152,42 @@
   // ---------- log masuk ----------
   function tunjukLogin(mod) {
     document.body.classList.toggle('luar', !!mod);
+    if (mod === 'loginPanel') pinBaru(false);
     ['loginPanel', 'pwPanel'].forEach(function (id) { document.getElementById(id).hidden = id !== mod; });
+  }
+  // Kali pertama: PIN ditaip dua kali sebelum disimpan
+  function pinBaru(ya) {
+    var pf = document.getElementById('pinForm');
+    document.getElementById('masukTajuk').textContent = ya ? 'Set PIN anda' : 'Log masuk';
+    document.getElementById('masukNota').textContent = ya ? 'Ini kali pertama anda log masuk. Taip semula PIN yang sama untuk sahkan, dan ingat PIN ini.' : 'Guna no. telefon yang didaftarkan oleh pengurus. Kali pertama, pilih sendiri PIN 6 digit.';
+    document.getElementById('ulangKotak').hidden = document.getElementById('pinBatal').hidden = !ya;
+    document.getElementById('pinBtn').textContent = ya ? 'Simpan PIN dan masuk' : 'Masuk';
+    pf.tel.readOnly = pf.pin.readOnly = ya;
+    pf.pinUlang.value = ''; if (!ya) pf.pin.value = '';
+    document.getElementById('pinMsg').textContent = '';
+  }
+  function setupPin() {
+    var pf = document.getElementById('pinForm'), lf = document.getElementById('loginForm'), msg = document.getElementById('pinMsg'), btn = document.getElementById('pinBtn');
+    pf.tel.value = lsGet('lk-tel') || '';
+    document.getElementById('keEmel').addEventListener('click', function () { pinBaru(false); pf.hidden = true; lf.hidden = false; });
+    document.getElementById('keTel').addEventListener('click', function () { lf.hidden = true; pf.hidden = false; });
+    document.getElementById('pinBatal').addEventListener('click', function () { pinBaru(false); pf.tel.focus(); });
+    pf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (btn.disabled) return;
+      var ulang = document.getElementById('ulangKotak').hidden ? null : pf.pinUlang.value.trim(), pin = pf.pin.value.trim(), tel = pf.tel.value.trim();
+      msg.textContent = !tel ? 'Isi no. telefon.' : !/^\d{6}$/.test(pin) ? 'PIN mesti 6 digit nombor.' : ulang !== null && ulang !== pin ? 'PIN tidak sama. Taip semula.' : '';
+      if (msg.textContent) return;
+      btn.disabled = true;
+      sb.functions.invoke('lk-masuk', { body: { tel: tel, pin: pin, ulang: ulang } }).then(function (r) {
+        var d = r.data || {};
+        if (r.error || !(d.token || d.pin_baru || d.ralat)) throw r.error || new Error();
+        if (d.pin_baru) { pinBaru(true); pf.pinUlang.focus(); return; }
+        if (d.ralat) { msg.textContent = d.ralat; return; }
+        lsSet('lk-tel', tel);
+        return sb.auth.verifyOtp({ token_hash: d.token, type: 'email' }).then(function (v) { if (v.error) throw v.error; });
+      }).catch(function () { msg.textContent = 'Tidak dapat log masuk. Semak internet dan cuba lagi.'; }).then(function () { btn.disabled = false; });
+    });
   }
   function mula(s) {
     var uid = s && s.user ? s.user.id : null;
@@ -1148,6 +1216,7 @@
     document.getElementById('today').textContent = longToday();
     document.getElementById('trialNote').hidden = todayStr() >= CFG.MULA;
     setupForm();
+    setupPin();
     var f = document.getElementById('loginForm'), msg = document.getElementById('loginMsg');
     f.addEventListener('submit', function (e) {
       e.preventDefault(); msg.textContent = '';
