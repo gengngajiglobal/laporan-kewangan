@@ -6,7 +6,7 @@
   var q = new URLSearchParams(location.search);
   var bulan = Math.min(12, Math.max(1, parseInt(q.get('b'), 10) || 4)), siapa = q.get('s') || 'pengurus';
   var BULAN = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
-  var KUNCI = 'lk-ujian2-' + bulan, D0 = window.Date;
+  var KUNCI = 'lk-ujian3-' + bulan, D0 = window.Date;
   function dua(n) { return ('0' + n).slice(-2); }
   var hariIni = '2027-' + dua(bulan) + '-20';
 
@@ -16,7 +16,7 @@
 
   function contoh() {
     var J = [['km', 'Kelas Mengaji', [['yuran', 'Kutipan yuran', 50000], ['intake', 'Intake', 5000]]], ['bpt', 'BPT', 20000], ['suloh', 'Suloh', 30000],
-      ['hyb', 'HYB', [['yuran', 'Kutipan yuran', 10000], ['lain', 'Lain-Lain', 10000]]], ['usolli', 'Usolli', 30000], ['outreach', 'Outreach', 30000]];
+      ['hyb', 'HYB', [['yuran', 'Kutipan yuran', 10000], ['lain', 'Lain-Lain', 10000]]], ['usolli', 'Usolli', 30000], ['outreach', 'Outreach', 30000], ['tajaan', 'Tajaan', 5000]];
     var o = { jabatan: [], target: [], sebenar: false };
     J.forEach(function (j, i) {
       var a = Array.isArray(j[2]) ? j[2] : [];
@@ -51,10 +51,10 @@
           }
         }
       });
-      T.lk_akses.push({ email: j.kod + '@ujian', nama: 'Staf ' + j.nama, tel: '010000000' + (n + 1), jabatan: [j.kod], lihat_semua: false, ubah_target: j.kod === 'km', edit_projek: false, aktif: true });
+      if (j.kod !== 'tajaan') T.lk_akses.push({ email: j.kod + '@ujian', nama: 'Staf ' + j.nama, tel: '010000000' + (n + 1), jabatan: [j.kod], lihat_semua: false, ubah_target: j.kod === 'km', edit_projek: false, aktif: true });
       T.pin[j.kod + '@ujian'] = { hash: '482915', diset_pada: '2027-01-02T00:00:00Z' };
     });
-    T.lk_akses.push({ email: 'semua@ujian', nama: 'Staf HQ (lihat semua)', tel: '0100000009', jabatan: [], lihat_semua: true, ubah_target: false, edit_projek: false, aktif: true });
+    T.lk_akses.push({ email: 'semua@ujian', nama: 'Staf HQ (lihat semua, rekod Tajaan)', tel: '0100000009', jabatan: ['tajaan'], lihat_semua: true, ubah_target: false, edit_projek: false, aktif: true });
     return T;
   }
 
